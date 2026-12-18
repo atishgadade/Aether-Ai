@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.env
+*.log
+.pytest_cache/
+weaver/output/*.json
+weaver/output/*.txt
+!weaver/output/.gitkeep

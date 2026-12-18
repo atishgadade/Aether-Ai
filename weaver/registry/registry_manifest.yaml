@@ -1,0 +1,4 @@
+name: aether-ai-genai-registry
+description: "AETHER AI OpenTelemetry semantic convention registry for GenAI spans and isolated aether.* attributes"
+semconv_version: "1.0.0"
+schema_url: "https://aether-ai.local/schemas/1.0.0"

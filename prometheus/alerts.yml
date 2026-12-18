@@ -1,0 +1,62 @@
+groups:
+  - name: aether_slo_and_fallback
+    rules:
+      - alert: AetherLatencySLOBreach
+        expr: >
+          (
+            sum(rate(aether_ai_request_duration_seconds_sum[1m]))
+            /
+            clamp_min(sum(rate(aether_ai_request_duration_seconds_count[1m])), 0.001)
+          ) > 1.5
+          and on() (max(aether_fallback_active) == 0)
+        for: 10s
+        labels:
+          severity: slo-breach
+          auto_fallback: "true"
+        annotations:
+          summary: "AETHER AI latency SLO breached (>1.5s average)"
+          description: "Primary LLM latency exceeded 1.5s SLO. Triggering automatic fallback switch."
+
+      - alert: AetherCostSLOBreach
+        expr: >
+          (sum(rate(aether_ai_cost_inr_total[2m])) * 60) > 25
+          and on() (max(aether_fallback_active) == 0)
+        for: 10s
+        labels:
+          severity: slo-breach
+          auto_fallback: "true"
+        annotations:
+          summary: "AETHER AI cost velocity SLO breached (>25 INR/min)"
+          description: "Primary LLM burn rate exceeded 25 INR/min. Triggering automatic fallback switch."
+
+  - name: aether_security_guardrails
+    rules:
+      - alert: AetherLoopBlockedSpike
+        expr: increase(aether_loop_blocked_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          owasp: LLM06_Agentic_Excessive_Agency
+        annotations:
+          summary: "Inline tool loop blocker triggered"
+          description: "Repeated duplicate tool calls were stopped inline on the 3rd attempt."
+
+      - alert: AetherStalePolicyTripwire
+        expr: increase(aether_stale_policy_detections_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: warning
+          owasp: LLM08_LLM09_Stale_RAG
+        annotations:
+          summary: "Stale RAG policy retrieved over active policy"
+          description: "An expired policy document outranked an active document; evaluation marked fail."
+
+      - alert: AetherBudgetExceeded
+        expr: increase(aether_budget_blocked_total[5m]) > 0
+        for: 0s
+        labels:
+          severity: critical
+          owasp: LLM10_Uncontrolled_Consumption
+        annotations:
+          summary: "Session budget hard stop (100%) triggered"
+          description: "A conversation exceeded its token or INR cap and further inference was blocked."

@@ -1,0 +1,159 @@
+// AETHER AI — Grafana Alloy Configuration
+// Runs with --stability.level experimental for Live Debugging at http://localhost:12345
+
+logging {
+  level  = "info"
+  format = "logfmt"
+}
+
+livedebugging {
+  enabled = true
+}
+
+// 1. Receive OTLP Telemetry from FastAPI + OpenLIT
+otelcol.receiver.otlp "default" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+  }
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    traces  = [otelcol.processor.redaction.pii_redaction.input]
+    logs    = [otelcol.processor.redaction.pii_redaction.input]
+    metrics = [otelcol.processor.redaction.pii_redaction.input]
+  }
+}
+
+// 2. In-Flight PII Redaction (Fail-Closed Allowlist + RE2 Indian PII + HMAC-SHA256)
+otelcol.processor.redaction "pii_redaction" {
+  allow_all_keys = false
+
+  // Fail-closed explicit allowlist of permitted telemetry attribute keys
+  allowed_keys = [
+    // Resource & trace context
+    "service.name",
+    "service.version",
+    "deployment.environment",
+    "telemetry.sdk.name",
+    "telemetry.sdk.language",
+    "telemetry.sdk.version",
+    "trace_id",
+    "span_id",
+    "http.method",
+    "http.route",
+    "http.status_code",
+    // Standard OpenTelemetry GenAI semantic conventions
+    "gen_ai.operation.name",
+    "gen_ai.provider.name",
+    "gen_ai.system",
+    "gen_ai.conversation.id",
+    "gen_ai.request.model",
+    "gen_ai.response.model",
+    "gen_ai.usage.input_tokens",
+    "gen_ai.usage.output_tokens",
+    "gen_ai.evaluation.result",
+    "gen_ai.tool.name",
+    // Isolated AETHER custom attributes
+    "aether.loop_blocked",
+    "aether.loop_tool_name",
+    "aether.loop_attempt",
+    "aether.doc.id",
+    "aether.doc.version",
+    "aether.doc.status",
+    "aether.doc.similarity",
+    "aether.doc.superseding_id",
+    "aether.doc.superseding_version",
+    "aether.stale_policy_detected",
+    "aether.budget_warning",
+    "aether.budget_exceeded",
+    "aether.budget_utilization",
+    "aether.snowball_detected",
+    "aether.context.growth_ratio",
+    "aether.context.delta_tokens",
+    "aether.context.prompt_tokens",
+    "aether.cost_velocity_alert",
+    "aether.cost_velocity_inr_per_min",
+    "aether.cost.usd",
+    "aether.cost.inr",
+    "aether.ttft_ms",
+    "aether.fallback_active",
+    "aether.fallback.reason",
+    "aether.event.type",
+    "aether.guardrail.action",
+    "aether.tool.name",
+    "aether.tool.args",
+    // Allowed explicitly so otelcol.processor.redaction hashes Indian PII inside it in-flight
+    "aether.input.prompt",
+    // Redaction summary metadata emitted by this processor (summary = "info")
+    "redaction.redacted.keys",
+    "redaction.redacted.count",
+    "redaction.masked.keys",
+    "redaction.masked.count",
+  ]
+
+  // RE2-compatible patterns for Indian PII (PAN, Aadhaar, UPI ID)
+  blocked_values = [
+    // Indian PAN (5 uppercase letters + 4 digits + 1 uppercase letter)
+    "\\b[A-Z]{5}[0-9]{4}[A-Z]\\b",
+    // Indian Aadhaar (12 digits starting 2-9 with optional spaces or hyphens)
+    "\\b[2-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}\\b",
+    // Indian UPI VPA handle@psp
+    "\\b[a-zA-Z0-9._-]{2,}@(?:upi|ybl|okicici|okaxis|oksbi|okhdfcbank|paytm|ibl|axl|apl|sbi|icici|hdfc|axisbank|kotak|barodampay|airtel|jio|freecharge|mobikwik|pingpay|waaxis|wahdfcbank|waicici|wasbi)\\b",
+  ]
+
+  // Deterministic HMAC-SHA256 hashing (>=32-byte key from env) for trace correlation without raw PII
+  hash_function = "hmac-sha256"
+  hmac_key      = sys.env("AETHER_HMAC_SECRET")
+
+  // Emit redaction counts without exposing matched sensitive values
+  summary = "info"
+
+  output {
+    traces  = [otelcol.processor.batch.default.input]
+    logs    = [otelcol.processor.batch.default.input]
+    metrics = [otelcol.processor.batch.default.input]
+  }
+}
+
+// 3. Batch Processor (inspectable in Alloy Live Debugging UI)
+otelcol.processor.batch "default" {
+  timeout = "1s"
+
+  output {
+    traces  = [otelcol.exporter.otlp.tempo.input]
+    logs    = [otelcol.exporter.loki.default.input]
+    metrics = [otelcol.exporter.prometheus.default.input]
+  }
+}
+
+// 4. Fan-out Exporters: Tempo (Traces), Loki (Logs), Prometheus (Metrics)
+otelcol.exporter.otlp "tempo" {
+  client {
+    endpoint = "tempo:4317"
+    tls {
+      insecure = true
+    }
+  }
+}
+
+otelcol.exporter.loki "default" {
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+otelcol.exporter.prometheus "default" {
+  forward_to = [prometheus.remote_write.default.receiver]
+}
+
+prometheus.remote_write "default" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

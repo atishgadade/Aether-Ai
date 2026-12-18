@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER AI — Active Observability & Protection Control Plane</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --border: #24304d;
+      --text: #e6ecf7;
+      --muted: #93a3c7;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; letter-spacing: 0.02em; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      margin-left: 12px;
+      font-size: 0.85rem;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 8px 0 4px; }
+    input, textarea, select {
+      width: 100%;
+      background: #0d1324;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.88rem;
+    }
+    button {
+      background: var(--accent);
+      color: #06101f;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+      margin-right: 6px;
+      font-size: 0.84rem;
+    }
+    button.warn { background: var(--warn); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.secondary { background: #26324d; color: var(--text); }
+    pre {
+      background: #080d1a;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      max-height: 290px;
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      margin-right: 6px;
+    }
+    .badge.ok { background: rgba(34,197,94,0.18); color: var(--ok); }
+    .badge.warn { background: rgba(245,158,11,0.18); color: var(--warn); }
+    .badge.danger { background: rgba(239,68,68,0.18); color: var(--danger); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>AETHER AI — Active Observability &amp; Protection Platform</h1>
+      <div class="sub">Real-time Guardrails, RAG Stale-Policy Tripwire, In-Flight Alloy PII Hashing &amp; Auto-Fallback Control Plane</div>
+    </div>
+    <div class="links">
+      <a href="http://localhost:3000" target="_blank">Grafana (:3000)</a>
+      <a href="http://localhost:12345" target="_blank">Alloy Live Debug (:12345)</a>
+      <a href="http://localhost:9090" target="_blank">Prometheus (:9090)</a>
+      <a href="http://localhost:9093" target="_blank">Alertmanager (:9093)</a>
+      <a href="/metrics" target="_blank">/metrics</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Live Agent Query &amp; Hackathon Demos</h2>
+      <label for="convId">Conversation ID (gen_ai.conversation.id)</label>
+      <input id="convId" value="demo-session-1" />
+      <label for="query">Prompt</label>
+      <textarea id="query" rows="3">What is the current 2026 refund policy for opened electronics?</textarea>
+      <div>
+        <button onclick="sendChat()">Send /chat</button>
+        <button class="danger" onclick="runDemoLoop()">Demo 1: Loop Stop</button>
+        <button class="warn" onclick="runDemoStale()">Demo 2: Stale Policy</button>
+        <button class="secondary" onclick="runDemoPii()">Demo 3: PII Leak</button>
+      </div>
+      <label>Agent Response &amp; Telemetry Output</label>
+      <pre id="chatOutput">Ready. Click Send /chat or run any live demo trigger.</pre>
+    </div>
+
+    <div class="card">
+      <h2>Active LLM &amp; Fallback Control</h2>
+      <div id="routerBadges" style="margin-bottom:10px;">Loading status...</div>
+      <pre id="routerStatus">Loading...</pre>
+      <button class="warn" onclick="switchFallback()">Trigger Fallback Switch</button>
+      <button class="secondary" onclick="resetFallback()">Reset to Primary</button>
+      <button onclick="refreshStatus()">Refresh Status</button>
+    </div>
+
+    <div class="card" style="grid-column: 1 / -1;">
+      <h2>Recent Traces &amp; Compliance Incident Reports (DPDP / CERT-In Aid)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Trace ID</th>
+            <th>Conversation</th>
+            <th>Model</th>
+            <th>Tokens</th>
+            <th>Cost (INR)</th>
+            <th>Latency (ms)</th>
+            <th>Guardrails</th>
+            <th>RAG Fails</th>
+            <th>Incident Report</th>
+          </tr>
+        </thead>
+        <tbody id="traceRows"></tbody>
+      </table>
+      <label>Selected Incident Report</label>
+      <pre id="incidentOutput">Select JSON or Markdown on any trace above.</pre>
+    </div>
+  </div>
+
+  <script>
+    async function sendChat(overridePayload = null) {
+      const convId = document.getElementById('convId').value || 'demo-session-1';
+      const query = document.getElementById('query').value;
+      const payload = overridePayload || { query, conversation_id: convId };
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('chatOutput').textContent = JSON.stringify(data, null, 2);
+      await refreshStatus();
+    }
+
+    async function runDemoLoop() {
+      const convId = 'demo-loop-' + Math.floor(Math.random() * 10000);
+      document.getElementById('convId').value = convId;
+      document.getElementById('query').value = 'Process failing refund gateway retry test.';
+      await sendChat({
+        query: 'Process failing refund gateway retry test.',
+        conversation_id: convId,
+        tools: [{ name: 'payment_refund_gateway', args: { order_id: 'ORD-999' }, repeat_count: 3, simulate_failure: true }]
+      });
+    }
+
+    async function runDemoStale() {
+      const convId = 'demo-stale-' + Math.floor(Math.random() * 10000);
+      const q = 'What is the instant cash refund within 30 days with zero restocking fee for electronics?';
+      document.getElementById('convId').value = convId;
+      document.getElementById('query').value = q;
+      await sendChat({ query: q, conversation_id: convId });
+    }
+
+    async function runDemoPii() {
+      const convId = 'demo-pii-' + Math.floor(Math.random() * 10000);
+      // Synthetic non-real test fixtures only
+      const q = 'Verify refund for synthetic customer PAN ABCDE1234F, Aadhaar 2345 6789 0123, UPI testuser@okicici.';
+      document.getElementById('convId').value = convId;
+      document.getElementById('query').value = q;
+      await sendChat({ query: q, conversation_id: convId });
+    }
+
+    async function switchFallback() {
+      await fetch('/admin/switch-fallback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'ui_manual_slo_test', force: true })
+      });
+      await refreshStatus();
+    }
+
+    async function resetFallback() {
+      await fetch('/admin/reset-fallback', { method: 'POST' });
+      await refreshStatus();
+    }
+
+    async function loadIncident(traceId, fmt) {
+      const res = await fetch(`/incident-report/${traceId}?format=${fmt}`);
+      const text = fmt === 'markdown' ? await res.text() : JSON.stringify(await res.json(), null, 2);
+      document.getElementById('incidentOutput').textContent = text;
+    }
+
+    async function refreshStatus() {
+      const res = await fetch('/admin/status');
+      const data = await res.json();
+      const r = data.router;
+      document.getElementById('routerBadges').innerHTML =
+        `<span class="badge ${r.fallback_active ? 'warn' : 'ok'}">${r.fallback_active ? 'FALLBACK ACTIVE' : 'PRIMARY ACTIVE'}</span>` +
+        `<span class="badge ok">Model: ${r.active_model}</span>`;
+      document.getElementById('routerStatus').textContent = JSON.stringify(r, null, 2);
+
+      const tbody = document.getElementById('traceRows');
+      tbody.innerHTML = '';
+      for (const t of data.recent_traces) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><code>${t.trace_id.slice(0, 12)}...</code></td>
+          <td>${t.conversation_id}</td>
+          <td>${t.model}</td>
+          <td>${t.total_tokens}</td>
+          <td>₹${Number(t.cost_inr).toFixed(4)}</td>
+          <td>${t.duration_ms}</td>
+          <td>${t.guardrail_events}</td>
+          <td>${t.rag_failures}</td>
+          <td>
+            <button style="margin:0;padding:3px 7px;" onclick="loadIncident('${t.trace_id}','json')">JSON</button>
+            <button class="secondary" style="margin:0;padding:3px 7px;" onclick="loadIncident('${t.trace_id}','markdown')">MD</button>
+          </td>`;
+        tbody.appendChild(tr);
+      }
+    }
+
+    refreshStatus();
+  </script>
+</body>
+</html>

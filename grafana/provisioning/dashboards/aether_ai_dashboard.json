@@ -1,0 +1,353 @@
+{
+  "uid": "aether-ai-observability",
+  "title": "AETHER AI — Active Observability, Guardrails & OWASP Governance",
+  "tags": ["aether-ai", "genai", "opentelemetry", "owasp-llm", "lgtm"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "type": "row",
+      "title": "A. AI Performance Overview",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+      "collapsed": false,
+      "id": 100
+    },
+    {
+      "id": 101,
+      "type": "stat",
+      "title": "Total AI Requests",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 0, "y": 1 },
+      "targets": [{ "expr": "sum(aether_ai_requests_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 102,
+      "type": "stat",
+      "title": "Successful Requests",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 3, "y": 1 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "green" } } },
+      "targets": [{ "expr": "sum(aether_ai_requests_total{status=\"success\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 103,
+      "type": "stat",
+      "title": "Failed / Blocked Requests",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 1 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } } },
+      "targets": [{ "expr": "sum(aether_ai_requests_total{status=~\"error|budget_blocked\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 104,
+      "type": "stat",
+      "title": "Avg Request Latency (s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 3 } },
+      "targets": [{ "expr": "sum(rate(aether_ai_request_duration_seconds_sum[5m])) / clamp_min(sum(rate(aether_ai_request_duration_seconds_count[5m])), 0.001)", "refId": "A" }]
+    },
+    {
+      "id": 105,
+      "type": "stat",
+      "title": "Avg TTFT (s)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "s", "decimals": 3 } },
+      "targets": [{ "expr": "sum(rate(aether_ai_ttft_seconds_sum[5m])) / clamp_min(sum(rate(aether_ai_ttft_seconds_count[5m])), 0.001)", "refId": "A" }]
+    },
+    {
+      "id": 106,
+      "type": "stat",
+      "title": "Total Tokens Consumed",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 15, "y": 1 },
+      "targets": [{ "expr": "sum(aether_ai_tokens_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 107,
+      "type": "stat",
+      "title": "Estimated AI Cost (INR)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 18, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "currencyINR", "decimals": 4 } },
+      "targets": [{ "expr": "sum(aether_ai_cost_inr_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 108,
+      "type": "stat",
+      "title": "Fallback LLM Status (1=Active)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 3, "x": 21, "y": 1 },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "PRIMARY", "color": "green" }, "1": { "text": "FALLBACK", "color": "orange" } } }
+          ]
+        }
+      },
+      "targets": [{ "expr": "max(aether_fallback_active) or vector(0)", "legendFormat": "{{active_model}}", "refId": "A" }]
+    },
+    {
+      "id": 109,
+      "type": "timeseries",
+      "title": "Request Latency & TTFT with Trace Exemplars (Click Exemplar -> Tempo)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 5 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(aether_ai_request_duration_seconds_bucket[1m])) by (le))",
+          "legendFormat": "p95 Latency",
+          "exemplar": true,
+          "refId": "A"
+        },
+        {
+          "expr": "sum(rate(aether_ai_ttft_seconds_sum[1m])) / clamp_min(sum(rate(aether_ai_ttft_seconds_count[1m])), 0.001)",
+          "legendFormat": "Avg TTFT",
+          "exemplar": true,
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 110,
+      "type": "timeseries",
+      "title": "Active Model & Fallback Switch Timeline",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        { "expr": "aether_fallback_active", "legendFormat": "Fallback Active ({{active_model}})", "refId": "A" },
+        { "expr": "sum by (target_model, reason) (aether_fallback_switches_total)", "legendFormat": "Switches -> {{target_model}} ({{reason}})", "refId": "B" }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "B. AI Cost and Budget Monitoring",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 12 },
+      "collapsed": false,
+      "id": 200
+    },
+    {
+      "id": 201,
+      "type": "timeseries",
+      "title": "Token Consumption Over Time (by Type & Model)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 13 },
+      "targets": [
+        { "expr": "sum by (token_type, model) (rate(aether_ai_tokens_total[1m]) * 60)", "legendFormat": "{{token_type}} - {{model}}", "exemplar": true, "refId": "A" }
+      ]
+    },
+    {
+      "id": 202,
+      "type": "timeseries",
+      "title": "Session Budget Utilization Ratio (80% Warn / 100% Cap)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 13 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1.2 } },
+      "targets": [
+        { "expr": "aether_session_budget_utilization_ratio", "legendFormat": "{{conversation_id}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 203,
+      "type": "timeseries",
+      "title": "Context Growth (Prompt Tokens) & Cost Velocity (INR/min)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 13 },
+      "targets": [
+        { "expr": "aether_context_prompt_tokens", "legendFormat": "Prompt Tokens ({{conversation_id}})", "refId": "A" },
+        { "expr": "aether_cost_velocity_inr_per_min", "legendFormat": "Cost Velocity INR/min ({{conversation_id}})", "refId": "B" }
+      ]
+    },
+    {
+      "id": 204,
+      "type": "stat",
+      "title": "80% Budget Warnings",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 20 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "targets": [{ "expr": "sum(aether_budget_warnings_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 205,
+      "type": "stat",
+      "title": "100% Budget Blocked Sessions",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 20 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } } },
+      "targets": [{ "expr": "sum(aether_budget_blocked_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 206,
+      "type": "stat",
+      "title": "Context Snowball Alerts",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 20 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "targets": [{ "expr": "sum(aether_context_snowball_alerts_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 207,
+      "type": "stat",
+      "title": "Cost Velocity Alerts",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 20 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } } },
+      "targets": [{ "expr": "sum(aether_cost_velocity_alerts_total) or vector(0)", "refId": "A" }]
+    },
+
+    {
+      "type": "row",
+      "title": "C. AI Security and Protection",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 },
+      "collapsed": false,
+      "id": 300
+    },
+    {
+      "id": 301,
+      "type": "stat",
+      "title": "Blocked Tool Loops (3rd Repeat)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 25 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } } },
+      "targets": [{ "expr": "sum(aether_loop_blocked_total) or vector(0)", "exemplar": true, "refId": "A" }]
+    },
+    {
+      "id": 302,
+      "type": "stat",
+      "title": "PII Redaction Events (PAN/Aadhaar/UPI)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 4, "y": 25 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "purple" } } },
+      "targets": [{ "expr": "sum(aether_pii_events_total) or vector(0)", "exemplar": true, "refId": "A" }]
+    },
+    {
+      "id": 303,
+      "type": "stat",
+      "title": "Stale-Policy Detections",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 9, "y": 25 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "targets": [{ "expr": "sum(aether_stale_policy_detections_total) or vector(0)", "exemplar": true, "refId": "A" }]
+    },
+    {
+      "id": 304,
+      "type": "stat",
+      "title": "Budget Violations (100%)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 25 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "red" } } },
+      "targets": [{ "expr": "sum(aether_budget_blocked_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 305,
+      "type": "stat",
+      "title": "Tool Execution Failures",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 25 },
+      "fieldConfig": { "defaults": { "color": { "mode": "fixed", "fixedColor": "orange" } } },
+      "targets": [{ "expr": "sum(aether_tool_execution_failures_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 306,
+      "type": "timeseries",
+      "title": "AI Security & Guardrail Events Over Time (with Exemplars)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 7, "w": 24, "x": 0, "y": 29 },
+      "targets": [
+        { "expr": "sum(increase(aether_loop_blocked_total[1m]))", "legendFormat": "Loop Blocked", "exemplar": true, "refId": "A" },
+        { "expr": "sum(increase(aether_stale_policy_detections_total[1m]))", "legendFormat": "Stale Policy Tripwire", "exemplar": true, "refId": "B" },
+        { "expr": "sum(increase(aether_pii_events_total[1m]))", "legendFormat": "PII Redacted (HMAC-SHA256)", "exemplar": true, "refId": "C" },
+        { "expr": "sum(increase(aether_budget_blocked_total[1m]))", "legendFormat": "Budget Hard Stop", "exemplar": true, "refId": "D" }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "AI Security & Governance (OWASP LLM/Agentic)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 36 },
+      "collapsed": false,
+      "id": 400
+    },
+    {
+      "id": 401,
+      "type": "stat",
+      "title": "OWASP LLM02: Sensitive Info Disclosure (Redacted PII)",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 4, "x": 0, "y": 37 },
+      "targets": [{ "expr": "sum by (pii_type) (aether_pii_events_total) or vector(0)", "legendFormat": "{{pii_type}}", "refId": "A" }]
+    },
+    {
+      "id": 402,
+      "type": "stat",
+      "title": "OWASP LLM06 / Agentic: Excessive Agency & Runaway Exec",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 5, "x": 4, "y": 37 },
+      "targets": [{ "expr": "sum(aether_loop_blocked_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 403,
+      "type": "stat",
+      "title": "OWASP LLM08: Stale Vector Retrieval",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 5, "x": 9, "y": 37 },
+      "targets": [{ "expr": "sum(aether_stale_policy_detections_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 404,
+      "type": "stat",
+      "title": "OWASP LLM09: Misinformation & Eval Failures",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 5, "x": 14, "y": 37 },
+      "targets": [{ "expr": "sum(aether_genai_eval_failures_total) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 405,
+      "type": "stat",
+      "title": "OWASP LLM10: Uncontrolled Consumption",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": { "h": 5, "w": 5, "x": 19, "y": 37 },
+      "targets": [{ "expr": "(sum(aether_budget_blocked_total) or vector(0)) + (sum(aether_context_snowball_alerts_total) or vector(0)) + (sum(aether_cost_velocity_alerts_total) or vector(0))", "refId": "A" }]
+    },
+    {
+      "id": 406,
+      "type": "text",
+      "title": "OWASP Telemetry Mapping Note",
+      "gridPos": { "h": 3, "w": 24, "x": 0, "y": 42 },
+      "options": {
+        "mode": "markdown",
+        "content": "**Governance Mapping Notice:** Panels above map live AETHER AI telemetry counters to OWASP Top 10 for LLM Applications & Agentic AI risk categories (LLM02 Sensitive Info Disclosure, LLM06/Agentic Excessive Agency & Runaway Execution, LLM08 Stale Vector Retrieval, LLM09 Misinformation/Evaluation Failures, LLM10 Uncontrolled Consumption) for security audit visibility. This mapping aids governance review and does not claim formal third-party certification."
+      }
+    },
+
+    {
+      "type": "row",
+      "title": "E. Distributed Tracing & 3-Way Correlation (Metric -> Tempo Trace -> Loki Logs)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 45 },
+      "collapsed": false,
+      "id": 500
+    },
+    {
+      "id": 501,
+      "type": "traces",
+      "title": "Tempo Distributed Traces (invoke_agent -> retrieval -> execute_tool -> chat)",
+      "datasource": { "type": "tempo", "uid": "tempo" },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 46 },
+      "targets": [{ "queryType": "traceqlSearch", "filters": [], "limit": 20, "refId": "A" }]
+    },
+    {
+      "id": 502,
+      "type": "logs",
+      "title": "Loki Redacted Logs (Click TraceID Derived Field -> Tempo)",
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 46 },
+      "options": { "showTime": true, "wrapLogMessage": true, "enableLogDetails": true },
+      "targets": [{ "expr": "{service_name=\"aether-ai\"}", "refId": "A" }]
+    }
+  ]
+}
